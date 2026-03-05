@@ -1,0 +1,5 @@
+FROM zookeeper:3.5.8-amd64
+
+COPY ./zoo.cfg /conf/zoo.cfg
+
+EXPOSE 2181

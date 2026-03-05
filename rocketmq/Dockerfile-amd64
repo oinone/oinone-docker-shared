@@ -1,0 +1,13 @@
+FROM apache/rocketmq:4.9.6
+
+USER root
+
+COPY ./runserver.sh /home/rocketmq/rocketmq-4.9.6/bin/runserver.sh
+COPY ./runbroker.sh /home/rocketmq/rocketmq-4.9.6/bin/runbroker.sh
+
+COPY ./broker.conf.template /home/rocketmq/rocketmq-4.9.6/conf/broker.conf.template
+
+COPY ./envsubst.sh /home/rocketmq/rocketmq-4.9.6/bin/envsubst.sh
+RUN chmod +x /home/rocketmq/rocketmq-4.9.6/bin/envsubst.sh
+
+USER rocketmq

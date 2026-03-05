@@ -1,0 +1,3 @@
+FROM mysql:8.0.22-amd64
+
+COPY ./my.cnf /etc/my.cnf

@@ -1,0 +1,6 @@
+FROM redis:5.0.7-arm64
+
+COPY ./redis.conf /etc/redis/redis.conf.template
+
+COPY ./envsubst.sh /etc/redis/envsubst.sh
+RUN chmod +x /etc/redis/envsubst.sh
