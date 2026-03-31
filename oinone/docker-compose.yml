@@ -46,6 +46,8 @@ services:
       PROGRAM_ARGS: ""
       # Enable Remote Debug
       REMOTE_DEBUG: false
+      # configure default locale: zh_CN / en_US
+      LOCALE: zh_CN
       # configure application.yml
       ## license
       LIC_SUBJECT: ${LIC_SUBJECT:-pamirs-platform}
