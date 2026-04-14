@@ -208,6 +208,7 @@ services:
     container_name: oinone-rmqbroker
     image: registry.cn-zhangjiakou.aliyuncs.com/oinone/rocketmq:4.9.6
     restart: always
+    user: "root"
     command: /bin/bash -c "sh envsubst.sh /home/rocketmq/rocketmq-4.9.6/conf/broker.conf.template > /home/rocketmq/rocketmq-4.9.6/conf/broker.conf && sh mqbroker -c /home/rocketmq/rocketmq-4.9.6/conf/broker.conf"
     environment:
       NAMESRV_ADDR: rmqnamesrv:9876
