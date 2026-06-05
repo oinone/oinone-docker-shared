@@ -1,0 +1,237 @@
+services:
+  frontend:
+    container_name: oinone-frontend
+    image: registry.cn-zhangjiakou.aliyuncs.com/oinone/designer-frontend-${OINONE_FRONTEND_VERSION:-v7.2}
+    pull_policy: always
+    privileged: true
+    restart: always
+    environment:
+      BACKEND_HTTP_ADDRESS: ${OINONE_BACKEND_SERVER:-http://designer-backend:8091}
+      OPENAPI_HTTP_ADDRESS: ${OINONE_OPENAPI_SERVER:-http://designer-backend:8093}
+      BIZ_BACKEND_HTTP_ADDRESS: ${OINONE_BIZ_BACKEND_SERVER:-}
+      BIZ_OPENAPI_HTTP_ADDRESS: ${OINONE_BIZ_OPENAPI_SERVER:-}
+    ports:
+      # 设计器访问端口 88
+      - ${OINONE_PORT:-88}:80
+      # 业务工程访问端口 89
+      - ${OINONE_BIZ_PORT:-89}:81
+    volumes:
+      - ${DOCKER_VOLUME_DIRECTORY:-./volumes}/oss:/opt/pamirs/static
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      oinone-designer:
+        aliases:
+          - designer-frontend
+  backend:
+    container_name: oinone-backend
+    image: registry.cn-zhangjiakou.aliyuncs.com/oinone/designer-backend-${OINONE_BACKEND_VERSION:-v7.2}
+    pull_policy: always
+    restart: always
+    environment:
+      # spring.profiles.active
+      ARG_ENV:
+      # -Plifecycle
+      ARG_LIFECYCLE: INSTALL
+      # Configure JVM options
+      JVM_OPTIONS: ""
+      # Configure Program arguments
+      PROGRAM_ARGS: ""
+      # Enable Remote Debug
+      REMOTE_DEBUG: false
+      # configure default locale: en_US / zh_CN
+      LOCALE: zh_CN
+      # configure application.yml
+      ## license
+      LIC_SUBJECT: ${LIC_SUBJECT:-pamirs-platform}
+      LIC_FILE: ${LIC_FILE:-pks/license.lic}
+      ## dubbo
+      DUBBO_REGISTRY_ADDRESS: ${DUBBO_REGISTRY_ADDRESS:-zookeeper://zookeeper:2181}
+      DUBBO_IP_TO_REGISTRY: ${HOST_IP}
+      DUBBO_PORT_TO_REGISTRY: ${OINONE_DUBBO_PORT:-20879} # 同外部映射 dubbo 端口
+      ## sso
+      OSS_TYPE: LOCAL
+      OSS_BUCKET:
+      OSS_UPLOAD_URL: http://${HOST_IP:-127.0.0.1}:${OINONE_BACKEND_SERVER_PORT:-8091}
+      OSS_DOWNLOAD_URL: http://${HOST_IP:-127.0.0.1}:${OINONE_PORT:-88}
+      OSS_LOCAL_FOLDER_URL: /opt/pamirs/static
+      ## datasource
+      DB_BASE_DRIVER: com.mysql.cj.jdbc.Driver
+      DB_BASE_URL: "jdbc:mysql://${OINONE_MYSQL_ADDRESS:-mysql:3306}/${OINONE_DB_BASE:-oinone_base}?useSSL=false&allowPublicKeyRetrieval=true&useServerPrepStmts=true&cachePrepStmts=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&autoReconnect=true&allowMultiQueries=true"
+      DB_BASE_USERNAME: ${OINONE_MYSQL_USERNAME:-root}
+      DB_BASE_PASSWORD: ${OINONE_MYSQL_PASSWORD:-Abc@1234}
+      DB_PAMIRS_DRIVER: com.mysql.cj.jdbc.Driver
+      DB_PAMIRS_URL: "jdbc:mysql://${OINONE_MYSQL_ADDRESS:-mysql:3306}/${OINONE_DB_PAMIRS:-oinone_pamirs}?useSSL=false&allowPublicKeyRetrieval=true&useServerPrepStmts=true&cachePrepStmts=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&autoReconnect=true&allowMultiQueries=true"
+      DB_PAMIRS_USERNAME: ${OINONE_MYSQL_USERNAME:-root}
+      DB_PAMIRS_PASSWORD: ${OINONE_MYSQL_PASSWORD:-Abc@1234}
+      ## zookeeper
+      ZOOKEEPER_CONNECT_STRING: ${ZOOKEEPER_CONNECT_STRING:-zookeeper:2181}
+      ZOOKEEPER_ROOT_PATH: ${ZOOKEEPER_ROOT_PATH:-/oinone}
+      ## redis
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-Abc@1234}
+      REDIS_DATABASE: ${REDIS_DATABASE:-0}
+      ## rocketmq
+      MQ_NAME_SERVER: ${MQ_NAME_SERVER:-rmqnamesrv:9876}
+      ## sql-record
+      SQL_RECORD_STORE: /opt/pamirs/logs/sql-records
+      ## openapi
+      OPENAPI_AES_KEY: ${OPENAPI_AES_KEY:-wQl/UWcBMP/2xh8mmDgi0ZsA7E0v2TEiM2UGrjtXfBI=}
+    ports:
+      # spring server
+      - ${OINONE_BACKEND_SERVER_PORT:-8091}:8091
+      # openapi
+      - ${OINONE_OPENAPI_SERVER_PORT:-8093}:8093
+      # dubbo
+      - ${OINONE_DUBBO_PORT:-20879}:20880
+      # debug
+      - ${OINONE_DEBUG_PORT:-15555}:15555
+    volumes:
+      - ${DOCKER_VOLUME_DIRECTORY:-./volumes}/backend/extlib:/opt/pamirs/extlib
+      - ${DOCKER_VOLUME_DIRECTORY:-./volumes}/backend/logs:/opt/pamirs/logs
+      - ${DOCKER_VOLUME_DIRECTORY:-./volumes}/oss:/opt/pamirs/static
+    healthcheck:
+      test: ["CMD-SHELL", "sh /opt/pamirs/run/health-check.sh 8091"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      rmqnamesrv:
+        condition: service_started
+    networks:
+      oinone-designer:
+        aliases:
+          - designer-backend
+  zookeeper:
+    container_name: oinone-zookeeper
+    image: registry.cn-zhangjiakou.aliyuncs.com/oinone/zookeeper:3.5.8
+    restart: always
+    ports:
+      - ${OINONE_ZOOKEEPER_PORT:-2182}:2181
+    volumes:
+      - ${DOCKER_VOLUME_DIRECTORY:-./volumes}/zookeeper/zoo/data:/data
+      - ${DOCKER_VOLUME_DIRECTORY:-./volumes}/zookeeper/zoo/datalog:/datalog
+    healthcheck:
+      test: ["CMD", "zkServer.sh", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      oinone-designer:
+        aliases:
+          - zookeeper
+  redis:
+    container_name: oinone-redis
+    image: registry.cn-zhangjiakou.aliyuncs.com/oinone/redis:5.0.7
+    restart: always
+    privileged: true
+    command: /bin/bash -c "sh /etc/redis/envsubst.sh /etc/redis/redis.conf.template > /etc/redis/redis.conf && redis-server /etc/redis/redis.conf"
+    environment:
+      PASSWORD: ${REDIS_PASSWORD:-Abc@1234}
+    ports:
+      - ${OINONE_REDIS_PORT:-6378}:6379
+    volumes:
+      - ${DOCKER_VOLUME_DIRECTORY:-./volumes}/redis/log:/usr/local/redis/log
+      - ${DOCKER_VOLUME_DIRECTORY:-./volumes}/redis/data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      oinone-designer:
+        aliases:
+          - redis
+  mysql:
+    container_name: oinone-mysql
+    image: registry.cn-zhangjiakou.aliyuncs.com/oinone/mysql:8.0.30
+    restart: always
+    ports:
+      - ${OINONE_MYSQL_PORT:-3307}:3306
+    environment:
+      MYSQL_ROOT_PASSWORD: ${OINONE_MYSQL_PASSWORD:-Abc@1234}
+    volumes:
+      - ${DOCKER_VOLUME_DIRECTORY:-./volumes}/mysql/data:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mysqladmin",
+          "ping",
+          "-h",
+          "localhost",
+          "-p${OINONE_MYSQL_PASSWORD:-Abc@1234}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      oinone-designer:
+        aliases:
+          - mysql
+  rmqnamesrv:
+    container_name: oinone-rmqnamesrv
+    image: registry.cn-zhangjiakou.aliyuncs.com/oinone/rocketmq:4.9.6
+    restart: always
+    command: sh mqnamesrv
+    environment:
+      MAX_HEAP_SIZE: 1024m
+      HEAP_NEWSIZE: 128m
+    ports:
+      - ${OINONE_MQ_NAMESRV_PORT:-19876}:9876
+    volumes:
+      - ${DOCKER_VOLUME_DIRECTORY:-./volumes}/rocketmq/data/logs:/home/rocketmq/logs
+    networks:
+      oinone-designer:
+        aliases:
+          - mqnamesrv
+          - rmqnamesrv
+  rmqbroker:
+    container_name: oinone-rmqbroker
+    image: registry.cn-zhangjiakou.aliyuncs.com/oinone/rocketmq:4.9.6
+    restart: always
+    user: "root"
+    command: /bin/bash -c "sh envsubst.sh /home/rocketmq/rocketmq-4.9.6/conf/broker.conf.template > /home/rocketmq/rocketmq-4.9.6/conf/broker.conf && sh mqbroker -c /home/rocketmq/rocketmq-4.9.6/conf/broker.conf"
+    environment:
+      NAMESRV_ADDR: rmqnamesrv:9876
+      BROKER_IP: ${HOST_IP:-}
+      LISTEN_PORT: ${OINONE_MQ_LISTEN_PORT:-10991}
+      FAST_LISTEN_PORT: ${OINONE_MQ_FAST_LISTEN_PORT:-10989}
+      HA_LISTEN_PORT: ${OINONE_MQ_HA_LISTEN_PORT:-10990}
+      MAX_HEAP_SIZE: 1024m
+      HEAP_NEWSIZE: 128m
+    ports:
+      - ${OINONE_MQ_LISTEN_PORT:-10991}:${OINONE_MQ_LISTEN_PORT:-10991}
+      - ${OINONE_MQ_FAST_LISTEN_PORT:-10989}:${OINONE_MQ_FAST_LISTEN_PORT:-10989}
+      - ${OINONE_MQ_HA_LISTEN_PORT:-10990}:${OINONE_MQ_HA_LISTEN_PORT:-10990}
+    volumes:
+      - ${DOCKER_VOLUME_DIRECTORY:-./volumes}/rocketmq/data/logs:/home/rocketmq/logs
+      - ${DOCKER_VOLUME_DIRECTORY:-./volumes}/rocketmq/data/store:/home/rocketmq/store
+    depends_on:
+      - rmqnamesrv
+    networks:
+      oinone-designer:
+        aliases:
+          - rmqbroker
+networks:
+  oinone-designer:
+    name: oinone-designer
+    driver: bridge
